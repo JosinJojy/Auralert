@@ -1,0 +1,53 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css";
+@import "nativewind/theme";
+
+@theme {
+  /* Surfaces */
+  --color-background:  #F0F8FF;
+  --color-card:        #FFFFFF;
+  --color-muted:       #F3F4F6;
+  --color-secondary:   #E0F2FE;
+  --color-input:       #E5E7EB;
+  --color-border:      #E5E7EB;
+
+  /* Primary — fresh green */
+  --color-primary:            #22C55E;
+  --color-primary-dark:       #16A34A;
+  --color-primary-light:      #D1FAE5;
+  --color-primary-foreground: #FFFFFF;
+
+  /* Text */
+  --color-foreground:           #374151;
+  --color-secondary-foreground: #4B5563;
+  --color-muted-foreground:     #6B7280;
+  --color-faint:                #9CA3AF;
+
+  /* Status */
+  --color-success:           #22C55E;
+  --color-success-light:     #D1FAE5;
+  --color-warning:           #F59E0B;
+  --color-warning-light:     #FEF3C7;
+  --color-destructive:       #EF4444;
+  --color-destructive-light: #FEE2E2;
+
+  /* Charts */
+  --color-chart-1: #22C55E;
+  --color-chart-2: #10B981;
+  --color-chart-3: #059669;
+
+  /* Sidebar */
+  --color-sidebar:        #E0F2FE;
+  --color-sidebar-border: #E5E7EB;
+
+  /* Fonts */
+  --font-sans:  DMSans;
+  --font-serif: Lora;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+}

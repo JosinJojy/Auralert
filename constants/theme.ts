@@ -1,53 +1,46 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
+export const colors = {
+  // ── Surfaces ──────────────────────────────────────
+  background:  '#F0F8FF',  // app background — light blue-white
+  card:        '#FFFFFF',  // card surfaces — pure white
+  muted:       '#F3F4F6',  // muted backgrounds — near white
+  secondary:   '#E0F2FE',  // secondary surfaces — pale sky blue
+  input:       '#E5E7EB',  // input field backgrounds
+  border:      '#E5E7EB',  // borders and dividers
 
-import { Platform } from 'react-native';
+  // ── Primary accent — fresh green ──────────────────
+  primary:            '#22C55E',
+  primaryDark:        '#16A34A',  // pressed/hover state
+  primaryLight:       '#D1FAE5',  // soft green fills, accent backgrounds
+  primaryForeground:  '#FFFFFF',  // text on green buttons
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
+  // ── Text ──────────────────────────────────────────
+  foreground:          '#374151',  // primary text — dark slate
+  secondaryForeground: '#4B5563',  // secondary text — medium slate
+  mutedForeground:     '#6B7280',  // muted/placeholder text — grey
+  faint:               '#9CA3AF',  // very faint text — timestamps etc.
 
-export const Colors = {
-  light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
-  },
-  dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
-  },
+  // ── Status colours ────────────────────────────────
+  success:      '#22C55E',  // taken / complete — green (same as primary)
+  successLight: '#D1FAE5',  // pale green fill
+  warning:      '#F59E0B',  // tomorrow reminders — amber
+  warningLight: '#FEF3C7',  // pale amber fill
+  destructive:  '#EF4444',  // error / missed / danger — red
+  destructiveLight: '#FEE2E2', // pale red fill
+
+  // ── Chart colours ─────────────────────────────────
+  chart1: '#22C55E',
+  chart2: '#10B981',
+  chart3: '#059669',
+
+  // ── Sidebar / tab bar ─────────────────────────────
+  sidebar:       '#E0F2FE',
+  sidebarBorder: '#E5E7EB',
 };
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
-    serif: "Georgia, 'Times New Roman', serif",
-    rounded: "'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif",
-    mono: "SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
-  },
-});
+export const fonts = {
+  sans:       'DMSans',         // body text — clean geometric sans
+  sansMedium: 'DMSans_Medium',  // medium weight
+  sansBold:   'DMSans_Bold',    // bold weight
+  serif:      'Lora',           // headings — elegant serif
+  serifBold:  'Lora_Bold',      // bold serif for large headings
+};
