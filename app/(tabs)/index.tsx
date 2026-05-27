@@ -195,9 +195,32 @@ const TrashIcon = ({ size = 20, color = colors.foreground }: { size?: number; co
   </Svg>
 )
 
-const SectionHeader = ({ icon, label, count }: { icon: string; label: string; count: number }) => (
+const CheckIcon = ({ size = 20, color = colors.foreground }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M20 6L9 17l-5-5" />
+  </Svg>
+)
+
+const AlertTriangleIcon = ({ size = 20, color = colors.destructive }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+    <Path d="M12 9v4" />
+    <Path d="M12 17h.01" />
+  </Svg>
+)
+
+const SectionHeader = ({ icon, label, count }: { icon: React.ReactNode; label: string; count: number }) => (
   <View style={styles.sectionHeaderContainer}>
-    <Text style={styles.sectionHeaderIconText}>{icon} {label}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+      {typeof icon === 'string' ? (
+        <Text style={styles.sectionHeaderIconText}>{icon} {label}</Text>
+      ) : (
+        <>
+          {icon}
+          <Text style={[styles.sectionHeaderIconText, { marginLeft: 0 }]}>{label}</Text>
+        </>
+      )}
+    </View>
     <View style={styles.sectionBadge}>
       <Text style={styles.sectionBadgeText}>{count}</Text>
     </View>
@@ -319,7 +342,7 @@ const ReminderCard = ({
 
           {(urgency !== 'done' && urgency !== 'upcoming') && (
             <TouchableOpacity style={styles.checkmarkBtn} onPress={() => onMarkDone(reminder)}>
-              <Text style={styles.checkmarkBtnText}>✓</Text>
+              <CheckIcon size={16} color="white" />
             </TouchableOpacity>
           )}
         </View>
@@ -438,7 +461,7 @@ const HeroCard = ({
         </View>
 
         <TouchableOpacity style={styles.heroDoneBtn} onPress={() => onMarkDone(nextActionable)}>
-          <Text style={styles.heroDoneBtnCheck}>✓</Text>
+          <CheckIcon size={18} color="white" />
           <Text style={styles.heroDoneBtnText}>Mark as done</Text>
         </TouchableOpacity>
       </View>
@@ -555,21 +578,23 @@ function ProfileDrawer({
     const dates: Date[] = []
     let curr = new Date(reminder.scheduled_time)
     const now = new Date()
+    const repeatType = reminder.repeat_type.toLowerCase()
     while (curr < now) {
-      if (reminder.repeat_type === 'daily') curr.setDate(curr.getDate() + 1)
-      else if (reminder.repeat_type === 'weekly') curr.setDate(curr.getDate() + 7)
-      else if (reminder.repeat_type === 'monthly') curr.setMonth(curr.getMonth() + 1)
+      if (repeatType === 'daily') curr.setDate(curr.getDate() + 1)
+      else if (repeatType === 'weekly') curr.setDate(curr.getDate() + 7)
+      else if (repeatType === 'monthly') curr.setMonth(curr.getMonth() + 1)
       else break
     }
-    if (reminder.repeat_type === 'once') {
+    if (repeatType === 'once') {
       if (curr > now) dates.push(curr)
       return dates
     }
     for (let i = 0; i < count; i++) {
       dates.push(new Date(curr))
-      if (reminder.repeat_type === 'daily') curr.setDate(curr.getDate() + 1)
-      else if (reminder.repeat_type === 'weekly') curr.setDate(curr.getDate() + 7)
-      else if (reminder.repeat_type === 'monthly') curr.setMonth(curr.getMonth() + 1)
+      if (repeatType === 'daily') curr.setDate(curr.getDate() + 1)
+      else if (repeatType === 'weekly') curr.setDate(curr.getDate() + 7)
+      else if (repeatType === 'monthly') curr.setMonth(curr.getMonth() + 1)
+      else break
     }
     return dates
   }
@@ -594,9 +619,9 @@ function ProfileDrawer({
     .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
     .slice(0, 10)
 
-  const dailyCount = allReminders.filter(r => r.repeat_type === 'daily').length
-  const weeklyCount = allReminders.filter(r => r.repeat_type === 'weekly').length
-  const monthlyCount = allReminders.filter(r => r.repeat_type === 'monthly').length
+  const dailyCount = allReminders.filter(r => r.repeat_type.toLowerCase() === 'daily').length
+  const weeklyCount = allReminders.filter(r => r.repeat_type.toLowerCase() === 'weekly').length
+  const monthlyCount = allReminders.filter(r => r.repeat_type.toLowerCase() === 'monthly').length
 
   const languages = [
     { name: 'English',   flag: '🇬🇧', native: 'English'  },
@@ -651,7 +676,7 @@ function ProfileDrawer({
                         onNameUpdate(newName)
                         setIsEditingName(false)
                       }}>
-                        <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: 'white' }}>✓</Text>
+                        <CheckIcon size={14} color="white" />
                       </TouchableOpacity>
                     </>
                   ) : (
@@ -857,7 +882,7 @@ function ProfileDrawer({
                   <Text style={{ fontSize: 22 }}>{lang.flag}</Text>
                   <Text style={{ fontFamily: fonts.sansMedium, fontSize: 15, color: colors.foreground, flex: 1, marginLeft: 12 }}>{lang.name}</Text>
                   <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground, marginRight: 12 }}>{lang.native}</Text>
-                  {selected && <Text style={{ fontFamily: fonts.sansBold, fontSize: 16, color: colors.primary }}>✓</Text>}
+                  {selected && <CheckIcon size={16} color={colors.primary} />}
                 </TouchableOpacity>
               )
             })}
@@ -1055,7 +1080,7 @@ export default function Home() {
 
           {(grouped.overdue.length + grouped.imminent.length > 0) && (
             <>
-              <SectionHeader icon="⚠️" label="Needs attention" count={grouped.overdue.length + grouped.imminent.length} />
+              <SectionHeader icon={<AlertTriangleIcon size={16} color={colors.destructive} />} label="Needs attention" count={grouped.overdue.length + grouped.imminent.length} />
               {[...grouped.overdue, ...grouped.imminent].map(r => (
                 <ReminderCard
                   key={r.id}

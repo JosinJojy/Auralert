@@ -353,7 +353,7 @@ REMINDERS:
           name: r.name,
           category: "Custom",
           scheduled_time: scheduledTime.toISOString(),
-          repeat_type: r.repeat,
+          repeat_type: r.repeat.toLowerCase(),
           language: "en",
           notes: "Added from AI chat",
         })

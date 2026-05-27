@@ -255,7 +255,7 @@ Rules:
           name: name,
           category: category,
           scheduled_time: time.toISOString(),
-          repeat_type: repeat,
+          repeat_type: repeat.toLowerCase(),
           language: language.id,
           notes: notes,
         })
