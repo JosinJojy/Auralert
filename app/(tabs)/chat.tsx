@@ -107,6 +107,7 @@ export default function ChatScreen() {
   const flatListRef = useRef<FlatList<Message>>(null);
 
   const suggestions = [
+    '6 pack in 1 month 🏃',
     'Missed a dose? 💊',
     'Medicine with food? 🍽️',
     'Improve adherence 📈',

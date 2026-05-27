@@ -8,9 +8,9 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Share,
-  StyleSheet,
-  SafeAreaView
+  StyleSheet
 } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { Svg, Circle } from 'react-native-svg'
 import { colors, fonts } from '@/constants/theme'
