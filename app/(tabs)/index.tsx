@@ -201,11 +201,29 @@ const CheckIcon = ({ size = 20, color = colors.foreground }: { size?: number; co
   </Svg>
 )
 
-const AlertTriangleIcon = ({ size = 20, color = colors.destructive }: { size?: number; color?: string }) => (
+const CheckCircleIcon = ({ size = 20, color = colors.success }: { size?: number; color?: string }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M22 11.08V12a10 10 0 11-5.93-9.14" />
+    <Path d="M22 4L12 14.01l-3-3" />
+  </Svg>
+)
+
+const AlertTriangleIcon = ({ size = 20, color = colors.warning }: { size?: number; color?: string }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
     <Path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
     <Path d="M12 9v4" />
     <Path d="M12 17h.01" />
+  </Svg>
+)
+
+const SpeakerIcon = ({ size = 20, color = colors.foreground, active = false }: { size?: number; color?: string; active?: boolean }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M11 5L6 9H2v6h4l5 4V5z" />
+    {active ? (
+      <Path d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+    ) : (
+      <Path d="M15.54 8.46a5 5 0 010 7.07" strokeOpacity={0.4} />
+    )}
   </Svg>
 )
 
@@ -335,9 +353,11 @@ const ReminderCard = ({
             onPress={() => onSpeak(reminder)}
             disabled={reminder.is_completed}
           >
-            <Text style={[styles.speakerBtnEmoji, { fontSize: isSpeaking ? 16 : 14 }]}>
-              {isSpeaking ? '🔊' : '🔈'}
-            </Text>
+            <SpeakerIcon
+              size={16}
+              color={isSpeaking ? colors.primary : colors.foreground}
+              active={isSpeaking}
+            />
           </TouchableOpacity>
 
           {(urgency !== 'done' && urgency !== 'upcoming') && (
@@ -512,6 +532,7 @@ function ProfileDrawer({
   const [editNameValue, setEditNameValue] = useState(userName)
   const [defaultLanguage, setDefaultLanguage] = useState('English')
   const [showLanguagePicker, setShowLanguagePicker] = useState(false)
+  const [selectedReminderType, setSelectedReminderType] = useState<'Daily' | 'Weekly' | 'Monthly' | null>(null)
   const [barData, setBarData] = useState<{ day: string; pct: number }[]>([])
   const [streakCount, setStreakCount] = useState(0)
   const [totalTakenAllTime, setTotalTakenAllTime] = useState(0)
@@ -751,21 +772,22 @@ function ProfileDrawer({
                   <View style={{ backgroundColor: colors.card, borderRadius: 16, padding: 16, borderWidth: 0.5, borderColor: colors.border, marginTop: 12 }}>
                     <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.foreground, marginBottom: 14 }}>Reminder types</Text>
                     {[
-                      { bg: '#D1FAE5', emoji: '↻', color: colors.primary, label: 'Daily', count: dailyCount },
-                      { bg: '#E0F2FE', emoji: '📅', color: '#0EA5E9', label: 'Weekly', count: weeklyCount },
-                      { bg: '#FEF3C7', emoji: '🗓', color: colors.warning, label: 'Monthly', count: monthlyCount }
+                      { bg: '#D1FAE5', emoji: '↻', color: colors.primary, label: 'Daily' as const, count: dailyCount },
+                      { bg: '#E0F2FE', emoji: '📅', color: '#0EA5E9', label: 'Weekly' as const, count: weeklyCount },
+                      { bg: '#FEF3C7', emoji: '🗓', color: colors.warning, label: 'Monthly' as const, count: monthlyCount }
                     ].map((type, i) => (
-                      <View key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: i === 2 ? 0 : 0.5, borderColor: colors.border }}>
+                      <TouchableOpacity key={i} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: i === 2 ? 0 : 0.5, borderColor: colors.border }} onPress={() => setSelectedReminderType(type.label)}>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                           <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: type.bg, justifyContent: 'center', alignItems: 'center' }}>
                             <Text style={{ color: type.color, fontSize: 14 }}>{type.emoji}</Text>
                           </View>
                           <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.foreground, marginLeft: 10 }}>{type.label}</Text>
                         </View>
-                        <View style={{ backgroundColor: colors.secondary, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 4 }}>
+                        <View style={{ backgroundColor: colors.secondary, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                           <Text style={{ fontFamily: fonts.sansMedium, fontSize: 12, color: colors.secondaryForeground }}>{type.count} reminder{type.count !== 1 ? 's' : ''}</Text>
+                          <Text style={{ fontSize: 14, color: colors.faint }}>›</Text>
                         </View>
-                      </View>
+                      </TouchableOpacity>
                     ))}
                   </View>
                 </>
@@ -886,6 +908,67 @@ function ProfileDrawer({
                 </TouchableOpacity>
               )
             })}
+          </View>
+        </Modal>
+
+        <Modal visible={selectedReminderType !== null} transparent animationType="slide" onRequestClose={() => setSelectedReminderType(null)}>
+          <TouchableWithoutFeedback onPress={() => setSelectedReminderType(null)}>
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.3)' }} />
+          </TouchableWithoutFeedback>
+          <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: 40, maxHeight: '75%', minHeight: '30%', borderTopWidth: 1, borderColor: colors.border }}>
+            <View style={{ alignItems: 'center' }}>
+              <View style={{ width: 40, height: 4, backgroundColor: colors.border, marginTop: 12, marginBottom: 16, borderRadius: 2 }} />
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 16 }}>
+              <Text style={{ fontFamily: fonts.serif, fontSize: 20, color: colors.foreground }}>
+                {selectedReminderType} Reminders
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedReminderType(null)}>
+                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.primary }}>Done</Text>
+              </TouchableOpacity>
+            </View>
+            
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }}>
+              {allReminders.filter(r => r.repeat_type.toLowerCase() === selectedReminderType?.toLowerCase()).length === 0 ? (
+                <View style={{ paddingVertical: 40, alignItems: 'center' }}>
+                  <Text style={{ fontSize: 32 }}>🔔</Text>
+                  <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.mutedForeground, marginTop: 8 }}>
+                    No {selectedReminderType?.toLowerCase()} reminders set.
+                  </Text>
+                </View>
+              ) : (
+                allReminders
+                  .filter(r => r.repeat_type.toLowerCase() === selectedReminderType?.toLowerCase())
+                  .map((reminder, idx) => {
+                    const categoryMeta = getCategoryMeta(reminder.category)
+                    const count = allReminders.filter(r => r.repeat_type.toLowerCase() === selectedReminderType?.toLowerCase()).length
+                    return (
+                      <View key={reminder.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: idx === count - 1 ? 0 : 0.5, borderColor: colors.border }}>
+                        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: categoryMeta.bgColor, justifyContent: 'center', alignItems: 'center' }}>
+                          <Text style={{ fontSize: 16 }}>{categoryMeta.emoji}</Text>
+                        </View>
+                        <View style={{ marginLeft: 12, flex: 1 }}>
+                          <Text style={{ fontFamily: fonts.sansBold, fontSize: 14, color: colors.foreground }}>
+                            {reminder.name}
+                          </Text>
+                          <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground }}>
+                            {formatTime(reminder.scheduled_time)} · {reminder.language}
+                          </Text>
+                        </View>
+                        {reminder.is_completed ? (
+                          <View style={{ backgroundColor: colors.successLight, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
+                            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 10, color: colors.success }}>Completed</Text>
+                          </View>
+                        ) : (
+                          <View style={{ backgroundColor: colors.muted, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
+                            <Text style={{ fontFamily: fonts.sansMedium, fontSize: 10, color: colors.mutedForeground }}>Active</Text>
+                          </View>
+                        )}
+                      </View>
+                    )
+                  })
+              )}
+            </ScrollView>
           </View>
         </Modal>
       </View>
@@ -1080,7 +1163,7 @@ export default function Home() {
 
           {(grouped.overdue.length + grouped.imminent.length > 0) && (
             <>
-              <SectionHeader icon={<AlertTriangleIcon size={16} color={colors.destructive} />} label="Needs attention" count={grouped.overdue.length + grouped.imminent.length} />
+              <SectionHeader icon={<AlertTriangleIcon size={16} color={colors.warning} />} label="Needs attention" count={grouped.overdue.length + grouped.imminent.length} />
               {[...grouped.overdue, ...grouped.imminent].map(r => (
                 <ReminderCard
                   key={r.id}
@@ -1139,7 +1222,7 @@ export default function Home() {
 
           {(grouped.done.length > 0) && (
             <>
-              <SectionHeader icon="✅" label="Completed today" count={grouped.done.length} />
+              <SectionHeader icon={<CheckCircleIcon size={16} color={colors.success} />} label="Completed today" count={grouped.done.length} />
               {grouped.done.map(r => (
                 <ReminderCard
                   key={r.id}
