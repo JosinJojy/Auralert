@@ -126,18 +126,23 @@ export default function StatsScreen() {
           const now = new Date()
           const thirtyDaysAgo = new Date(now)
           thirtyDaysAgo.setDate(now.getDate() - 29)
+          const endOfToday = new Date(now)
+          endOfToday.setHours(23, 59, 59, 999)
 
           const { data, error } = await supabase
             .from('reminders')
             .select('*')
             .gte('scheduled_time', thirtyDaysAgo.toISOString())
-            .lte('scheduled_time', now.toISOString())
+            .lte('scheduled_time', endOfToday.toISOString())
             .order('scheduled_time', { ascending: true })
 
           if (error) throw error
           if (!isMounted) return
 
-          const allData: Reminder[] = data || []
+          const allData: Reminder[] = (data || []).filter((r: Reminder) => {
+            const rTime = new Date(r.scheduled_time)
+            return rTime <= now || r.is_completed
+          })
           
           const total = allData.length
           const taken = allData.filter((r) => r.is_completed).length

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../../constants/theme';
 import { supabase } from '../../lib/supabase';
 import { speakReminder } from '../../lib/tts';
+import { cancelReminder } from '../../lib/notifications';
 
 // Helper to map category to UI details
 const getCategoryDetails = (cat: string) => {
@@ -99,6 +100,9 @@ const ReminderItem = ({ item, isToday, onMarkTaken, index }: { item: any, isToda
       .eq('id', item.id);
       
     if (!error) {
+      if (item.notification_id) {
+        cancelReminder(item.notification_id).catch(console.error);
+      }
       // Fade out and remove
       opacity.value = withTiming(0, { duration: 300 });
       translateX.value = withTiming(400, { duration: 300 });
