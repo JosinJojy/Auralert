@@ -1,5 +1,6 @@
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
-import * as FileSystem from "expo-file-system";
+import { File, Paths } from "expo-file-system";
+import type { AudioPlayer } from "expo-audio";
 
 const langMap: Record<string, { code: string; name: string }> = {
   English: { code: "en-IN", name: "en-IN-Neural2-A" },
@@ -10,13 +11,29 @@ const langMap: Record<string, { code: string; name: string }> = {
   Kannada: { code: "kn-IN", name: "kn-IN-Standard-A" },
 };
 
-export async function speakReminder(text: string, language: string) {
+let currentPlayer: AudioPlayer | null = null;
+let stopCurrentPromise: (() => void) | null = null;
+
+export function stopSpeaking() {
+  if (currentPlayer) {
+    currentPlayer.remove();
+    currentPlayer = null;
+  }
+  if (stopCurrentPromise) {
+    stopCurrentPromise();
+    stopCurrentPromise = null;
+  }
+}
+
+export async function speakReminder(text: string, language: string, loop: boolean = false) {
   try {
+    stopSpeaking(); // Stop any currently playing reminder
+
     await setAudioModeAsync({
       allowsRecording: false,
       playsInSilentMode: true,
-      staysActiveInBackground: true,
-      shouldDuckAndroid: true,
+      shouldPlayInBackground: true,
+      interruptionMode: 'duckOthers',
     });
 
     const apiKey = process.env.EXPO_PUBLIC_GOOGLE_TTS_KEY;
@@ -49,24 +66,58 @@ export async function speakReminder(text: string, language: string) {
     }
 
     const audioContent = result.audioContent;
-    const fileUri = FileSystem.cacheDirectory + "auralert_tts.mp3";
+    const file = new File(Paths.cache, "auralert_tts.mp3");
 
-    await FileSystem.writeAsStringAsync(fileUri, audioContent, {
-      encoding: FileSystem.EncodingType.Base64,
+    file.write(audioContent, {
+      encoding: 'base64',
     });
 
-    const player = createAudioPlayer(fileUri);
+    const player = createAudioPlayer(file.uri);
+    currentPlayer = player;
     
-    await new Promise<void>((resolve) => {
-      const subscription = player.addListener('playbackStatusUpdate', (status: any) => {
-        if (status.isLoaded && status.didJustFinish) {
-          subscription.remove();
-          player.remove();
-          resolve();
-        }
-      });
+    if (loop) {
+      player.loop = false;
       player.play();
-    });
+      
+      let isLoopingActive = true;
+      let loopTimeout: ReturnType<typeof setTimeout> | null = null;
+      
+      await new Promise<void>((resolve) => {
+        const subscription = player.addListener('playbackStatusUpdate', (status: any) => {
+          if (status.isLoaded && status.didJustFinish && isLoopingActive) {
+            loopTimeout = setTimeout(() => {
+              if (isLoopingActive && currentPlayer === player) {
+                player.seekTo(0);
+                player.play();
+              }
+            }, 2500); // 2.5 second pause between loops
+          }
+        });
+
+        stopCurrentPromise = () => {
+          isLoopingActive = false;
+          if (loopTimeout) clearTimeout(loopTimeout);
+          subscription.remove();
+          resolve();
+        };
+      });
+    } else {
+      player.play();
+      
+      await new Promise<void>((resolve) => {
+        const subscription = player.addListener('playbackStatusUpdate', (status: any) => {
+          if (status.isLoaded && status.didJustFinish) {
+            subscription.remove();
+            stopSpeaking();
+            resolve();
+          }
+        });
+        stopCurrentPromise = () => {
+          subscription.remove();
+          resolve();
+        };
+      });
+    }
   } catch (error) {
     console.error("Error playing TTS reminder:", error);
   }

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../constants/theme';
 import { cancelReminder } from '../lib/notifications';
 import { supabase } from '../lib/supabase';
-import { speakReminder } from '../lib/tts';
+import { speakReminder, stopSpeaking } from '../lib/tts';
 
 interface Reminder {
   id: string;
@@ -114,7 +114,7 @@ export default function ReminderAlertScreen() {
   const handleSpeak = async (rem: Reminder) => {
     try {
       setIsPlaying(true);
-      await speakReminder(rem.name, rem.language);
+      await speakReminder(rem.name, rem.language, true);
     } catch (e) {
       console.error(e);
     } finally {
@@ -126,6 +126,9 @@ export default function ReminderAlertScreen() {
     if (reminder) {
       handleSpeak(reminder);
     }
+    return () => {
+      stopSpeaking();
+    };
   }, [reminder]);
 
   const handleSnoozePressIn = () => {
@@ -143,6 +146,7 @@ export default function ReminderAlertScreen() {
   };
 
   const onSnooze = async () => {
+    stopSpeaking();
     if (!reminder) return;
     try {
       if (reminder.notification_id) {
@@ -167,6 +171,7 @@ export default function ReminderAlertScreen() {
   };
 
   const onDone = async () => {
+    stopSpeaking();
     if (!reminder) return;
     try {
       await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
@@ -225,10 +230,12 @@ export default function ReminderAlertScreen() {
 
             <View style={styles.statusContainer}>
               {isPlaying ? (
-                <View style={styles.playingStatus}>
-                  <View style={styles.greenDot} />
-                  <Text style={styles.playingText}>Speaking...</Text>
-                </View>
+                <Pressable onPress={stopSpeaking}>
+                  <View style={styles.playingStatus}>
+                    <View style={styles.greenDot} />
+                    <Text style={styles.playingText}>Speaking... (Tap to stop)</Text>
+                  </View>
+                </Pressable>
               ) : (
                 <Pressable onPress={() => handleSpeak(reminder)}>
                   <Text style={styles.replayText}>Tap speaker to replay</Text>

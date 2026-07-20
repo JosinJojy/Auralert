@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Audio } from 'expo-av';
-import * as FileSystem from 'expo-file-system/legacy';
+import { File } from 'expo-file-system';
 import { router } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, Pressable, Animated as RNAnimated, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -119,9 +119,8 @@ export default function AddReminderScreen() {
       recordingRef.current = null;
       if (!uri) throw new Error('No recording URI');
 
-      const base64 = await FileSystem.readAsStringAsync(uri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      const file = new File(uri);
+      const base64 = await file.base64();
 
       const systemInstruction = `You are a reminder parser for a medicine reminder app. 
 The user has spoken a description of their reminder. 
