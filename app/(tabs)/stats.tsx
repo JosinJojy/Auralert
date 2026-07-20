@@ -26,6 +26,10 @@ type Reminder = {
   scheduled_time: string
   is_completed: boolean
   completed_at: string | null
+  recipient: string
+  delivery_mode: 'PHONE' | 'HARDWARE' | 'BOTH'
+  audio_url: string | null
+  hardware_status: 'pending' | 'playing' | 'clicked' | 'missed'
 }
 
 type CategoryStat = {

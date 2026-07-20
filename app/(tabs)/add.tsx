@@ -257,6 +257,10 @@ Rules:
           repeat_type: repeat.toLowerCase(),
           language: language.id,
           notes: notes,
+          recipient: 'Me',
+          delivery_mode: 'PHONE',
+          audio_url: null,
+          hardware_status: 'pending',
         })
         .select()
         .single();

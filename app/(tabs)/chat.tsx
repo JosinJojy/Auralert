@@ -356,6 +356,10 @@ REMINDERS:
           repeat_type: r.repeat.toLowerCase(),
           language: "en",
           notes: "Added from AI chat",
+          recipient: 'Me',
+          delivery_mode: 'PHONE',
+          audio_url: null,
+          hardware_status: 'pending',
         })
         .select()
         .single();

@@ -42,6 +42,10 @@ type Reminder = {
   is_completed: boolean
   completed_at: string | null
   notification_id: string | null
+  recipient: string
+  delivery_mode: 'PHONE' | 'HARDWARE' | 'BOTH'
+  audio_url: string | null
+  hardware_status: 'pending' | 'playing' | 'clicked' | 'missed'
 }
 
 type UrgencyGroup = 'overdue' | 'imminent' | 'today' | 'upcoming' | 'done'
