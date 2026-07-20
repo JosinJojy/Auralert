@@ -18,6 +18,7 @@ interface Reminder {
   is_completed: boolean;
   completed_at: string | null;
   category: string;
+  audio_url: string | null;
 }
 
 export default function ReminderAlertScreen() {
@@ -114,7 +115,7 @@ export default function ReminderAlertScreen() {
   const handleSpeak = async (rem: Reminder) => {
     try {
       setIsPlaying(true);
-      await speakReminder(rem.name, rem.language, true);
+      await speakReminder(rem.name, rem.language, true, rem.audio_url);
     } catch (e) {
       console.error(e);
     } finally {

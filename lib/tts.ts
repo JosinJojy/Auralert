@@ -1,6 +1,7 @@
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { File, Paths } from "expo-file-system";
 import type { AudioPlayer } from "expo-audio";
+import { supabase } from "./supabase";
 
 const langMap: Record<string, { code: string; name: string }> = {
   English: { code: "en-IN", name: "en-IN-Neural2-A" },
@@ -25,17 +26,50 @@ export function stopSpeaking() {
   }
 }
 
-export async function speakReminder(text: string, language: string, loop: boolean = false) {
+export function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+function decodeBase64ToArrayBuffer(base64: string): ArrayBuffer {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=';
+  let bufferLength = base64.length * 0.75,
+      len = base64.length, i, p = 0,
+      encoded1, encoded2, encoded3, encoded4;
+
+  if (base64[base64.length - 1] === "=") {
+    bufferLength--;
+    if (base64[base64.length - 2] === "=") {
+      bufferLength--;
+    }
+  }
+
+  const arraybuffer = new ArrayBuffer(bufferLength),
+  bytes = new Uint8Array(arraybuffer);
+
+  for (i = 0; i < len; i+=4) {
+    encoded1 = chars.indexOf(base64[i]);
+    encoded2 = chars.indexOf(base64[i+1]);
+    encoded3 = chars.indexOf(base64[i+2]);
+    encoded4 = chars.indexOf(base64[i+3]);
+
+    bytes[p++] = (encoded1 << 2) | (encoded2 >> 4);
+    if (encoded3 !== 64) {
+      bytes[p++] = ((encoded2 & 15) << 4) | (encoded3 >> 2);
+    }
+    if (encoded4 !== 64) {
+      bytes[p++] = ((encoded3 & 3) << 6) | (encoded4 & 63);
+    }
+  }
+
+  return arraybuffer;
+}
+
+export async function generateAndUploadTTS(text: string, language: string, reminderId: string): Promise<string | null> {
   try {
-    stopSpeaking(); // Stop any currently playing reminder
-
-    await setAudioModeAsync({
-      allowsRecording: false,
-      playsInSilentMode: true,
-      shouldPlayInBackground: true,
-      interruptionMode: 'duckOthers',
-    });
-
     const apiKey = process.env.EXPO_PUBLIC_GOOGLE_TTS_KEY;
     if (!apiKey) {
       throw new Error("Missing Google TTS API Key");
@@ -66,13 +100,86 @@ export async function speakReminder(text: string, language: string, loop: boolea
     }
 
     const audioContent = result.audioContent;
-    const file = new File(Paths.cache, "auralert_tts.mp3");
 
-    file.write(audioContent, {
-      encoding: 'base64',
+    const arrayBuffer = decodeBase64ToArrayBuffer(audioContent);
+
+    const fileName = `reminders/${reminderId}.mp3`;
+
+    const { data, error } = await supabase.storage
+      .from('audio')
+      .upload(fileName, arrayBuffer, {
+        contentType: 'audio/mp3',
+        upsert: true
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from('audio')
+      .getPublicUrl(fileName);
+
+    return publicUrlData.publicUrl;
+  } catch (error) {
+    console.error("Error generating and uploading TTS:", error);
+    return null;
+  }
+}
+
+export async function speakReminder(text: string, language: string, loop: boolean = false, audioUrl?: string | null) {
+  try {
+    stopSpeaking(); // Stop any currently playing reminder
+
+    await setAudioModeAsync({
+      allowsRecording: false,
+      playsInSilentMode: true,
+      shouldPlayInBackground: true,
+      interruptionMode: 'duckOthers',
     });
 
-    const player = createAudioPlayer(file.uri);
+    let fileUri = audioUrl;
+
+    if (!fileUri) {
+      const apiKey = process.env.EXPO_PUBLIC_GOOGLE_TTS_KEY;
+      if (!apiKey) {
+        throw new Error("Missing Google TTS API Key");
+      }
+
+      const langConfig = langMap[language] || langMap["English"];
+
+      const response = await fetch(
+        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            input: { text },
+            voice: {
+              languageCode: langConfig.code,
+              name: langConfig.name,
+              ssmlGender: "FEMALE",
+            },
+            audioConfig: { audioEncoding: "MP3", speakingRate: 0.95 },
+          }),
+        }
+      );
+
+      const result = await response.json();
+      if (result.error) {
+        throw new Error(`TTS API Error: ${result.error.message}`);
+      }
+
+      const audioContent = result.audioContent;
+      const file = new File(Paths.cache, "auralert_tts.mp3");
+
+      file.write(audioContent, {
+        encoding: 'base64',
+      });
+      fileUri = file.uri;
+    }
+
+    const player = createAudioPlayer(fileUri);
     currentPlayer = player;
     
     if (loop) {

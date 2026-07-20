@@ -11,6 +11,7 @@ import { colors, fonts } from '../../constants/theme';
 import { callGemini, callGeminiWithAudio, GeminiMessage } from '../../lib/gemini';
 import { scheduleReminder } from '../../lib/notifications';
 import { supabase } from '../../lib/supabase';
+import { generateAndUploadTTS, generateUUID } from '../../lib/tts';
 
 const CATEGORIES = [
   { id: 'medicine', label: 'Medicine', emoji: '💊' },
@@ -259,9 +260,17 @@ Rules:
     setIsSaving(true);
     
     try {
+      const reminderId = generateUUID();
+      const audioUrl = await generateAndUploadTTS(name, language.id, reminderId);
+      
+      if (!audioUrl) {
+        Alert.alert("Warning", "Audio generation failed. The reminder will be saved but TTS might not work.");
+      }
+
       const { data: newReminder, error } = await supabase
         .from('reminders')
         .insert({
+          id: reminderId,
           name: name,
           category: category,
           scheduled_time: time.toISOString(),
@@ -270,7 +279,7 @@ Rules:
           notes: notes,
           recipient: recipient,
           delivery_mode: deliveryMode,
-          audio_url: null,
+          audio_url: audioUrl,
           hardware_status: 'pending',
         })
         .select()

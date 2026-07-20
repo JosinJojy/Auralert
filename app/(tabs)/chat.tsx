@@ -18,6 +18,7 @@ import { colors, fonts } from '../../constants/theme';
 import { callGemini, GeminiMessage } from '../../lib/gemini';
 import { scheduleReminder } from '../../lib/notifications';
 import { supabase } from '../../lib/supabase';
+import { generateAndUploadTTS, generateUUID } from '../../lib/tts';
 
 type SuggestedReminder = {
   name: string;
@@ -347,9 +348,16 @@ REMINDERS:
         scheduledTime.setDate(scheduledTime.getDate() + 1);
       }
 
+      const reminderId = generateUUID();
+      const audioUrl = await generateAndUploadTTS(r.name, "en", reminderId);
+      if (!audioUrl) {
+        Alert.alert("Warning", "Audio generation failed for this reminder.");
+      }
+
       const { data, error } = await supabase
         .from("reminders")
         .insert({
+          id: reminderId,
           name: r.name,
           category: "Custom",
           scheduled_time: scheduledTime.toISOString(),
@@ -358,7 +366,7 @@ REMINDERS:
           notes: "Added from AI chat",
           recipient: 'Me',
           delivery_mode: 'PHONE',
-          audio_url: null,
+          audio_url: audioUrl,
           hardware_status: 'pending',
         })
         .select()
