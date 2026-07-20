@@ -1,4 +1,5 @@
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import * as FileSystem from "expo-file-system";
 import { File, Paths } from "expo-file-system";
 import type { AudioPlayer } from "expo-audio";
 import { supabase } from "./supabase";
@@ -139,6 +140,28 @@ export async function speakReminder(text: string, language: string, loop: boolea
     });
 
     let fileUri = audioUrl;
+
+    if (fileUri) {
+      try {
+        const urlParts = fileUri.split('/');
+        const fileName = urlParts[urlParts.length - 1] || `cached_tts_${Date.now()}.mp3`;
+        const localFileUri = FileSystem.documentDirectory + 'auralert_cache_' + fileName;
+        
+        const fileInfo = await FileSystem.getInfoAsync(localFileUri);
+        
+        if (!fileInfo.exists) {
+          const downloadResult = await FileSystem.downloadAsync(fileUri, localFileUri);
+          if (downloadResult.status !== 200) {
+            throw new Error(`Download failed with status ${downloadResult.status}`);
+          }
+        }
+        
+        fileUri = localFileUri;
+      } catch (e) {
+        console.warn("Failed to load audioUrl, falling back to TTS generation:", e);
+        fileUri = null; 
+      }
+    }
 
     if (!fileUri) {
       const apiKey = process.env.EXPO_PUBLIC_GOOGLE_TTS_KEY;
