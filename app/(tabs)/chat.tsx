@@ -20,34 +20,46 @@ import { scheduleReminder } from '../../lib/notifications';
 import { supabase } from '../../lib/supabase';
 import { generateAndUploadTTS, generateUUID } from '../../lib/tts';
 
+
 type SuggestedReminder = {
   name: string;
   time: string;
   repeat: string;
 };
 
-function parseReminders(text: string): {
+type PlanReminder = {
+  title: string;
+  description: string;
+  suggestedTime: string;
+  repeatRule: string;
+  suggestedLanguage: string;
+  priority: string;
+  recipient: string;
+  deliveryModeSuggestion: string;
+};
+
+type Plan = {
+  planTitle: string;
+  shortDescription: string;
+  reminders: PlanReminder[];
+};
+
+function parseAIResponse(text: string): {
   cleanText: string;
-  reminders: SuggestedReminder[];
+  plan: Plan | undefined;
 } {
-  const reminderSection = text.match(/REMINDERS:\n([\s\S]*?)$/);
-  if (!reminderSection) return { cleanText: text.trim(), reminders: [] };
+  const jsonMatch = text.match(/```json\n([\s\S]*?)\n```/);
+  if (!jsonMatch) {
+    return { cleanText: text.trim(), plan: undefined };
+  }
 
-  const cleanText = text.replace(/REMINDERS:\n[\s\S]*$/, "").trim();
-  const lines = reminderSection[1].trim().split("\n");
-
-  const reminders: SuggestedReminder[] = lines
-    .filter((line) => line.includes("|"))
-    .map((line) => {
-      const parts = line.replace(/^-\s*/, "").split("|").map((p) => p.trim());
-      return {
-        name:   parts[0] ?? "Reminder",
-        time:   parts[1] ?? "08:00",
-        repeat: parts[2] ?? "daily",
-      };
-    });
-
-  return { cleanText, reminders };
+  try {
+    const plan = JSON.parse(jsonMatch[1]) as Plan;
+    const cleanText = text.replace(/```json\n[\s\S]*?\n```/, "").trim();
+    return { cleanText, plan };
+  } catch (e) {
+    return { cleanText: text.trim(), plan: undefined };
+  }
 }
 
 // Message type definition
@@ -56,7 +68,7 @@ interface Message {
   role: 'user' | 'model';
   text: string;
   timestamp: Date;
-  reminders?: SuggestedReminder[];
+  plan?: Plan;
 }
 
 // Typing Indicator Component
@@ -135,56 +147,53 @@ export default function ChatScreen() {
 
     try {
       const systemInstruction = `You are Auralert AI — an intelligent goal coach and health assistant built 
-into a reminder app called Auralert. Your job is two things:
-1. Give genuinely helpful, specific, actionable advice on ANY goal the user mentions.
-2. Always end your response by suggesting a practical daily reminder plan 
-   that Auralert can set for them to achieve that goal.
+into a reminder app called Auralert. Your job is to transform user goals into structured plans.
 
-Rules for your responses:
-- Give REAL, specific advice first. If someone asks how to get a 6-pack in 
-  30 days, give them an actual workout and diet plan broken into steps. 
-  If someone wants to read a 700-page book, calculate pages per day and 
-  give a realistic reading schedule. Never be vague.
-- Keep advice to 4-6 sentences max. Be direct, warm, and practical.
-- After your advice, ALWAYS add a reminder suggestion block in this EXACT format 
-  on a new line (this is mandatory, never skip it):
+When a user expresses a goal (e.g., "I want to crack placements", "I want to lose weight"), you must generate a structured plan.
 
-REMINDERS:
-- [reminder name] | [time HH:MM 24hr] | [repeat: daily/weekly/once]
-- [reminder name] | [time HH:MM 24hr] | [repeat: daily/weekly/once]
+Your response MUST consist of two parts:
+1. A natural language explanation or encouragement (brief, 2-3 sentences).
+2. A JSON block containing the structured plan.
 
-Example for 6-pack goal:
-REMINDERS:
-- Morning core workout | 06:30 | daily
-- Evening cardio session | 18:00 | daily
-- Drink 3L water | 08:00 | daily
+The JSON MUST be formatted exactly as follows, enclosed in \`\`\`json and \`\`\` tags:
+\`\`\`json
+{
+  "planTitle": "string",
+  "shortDescription": "string",
+  "reminders": [
+    {
+      "title": "string",
+      "description": "string",
+      "suggestedTime": "HH:MM",
+      "repeatRule": "daily | weekly | once",
+      "suggestedLanguage": "string",
+      "priority": "string",
+      "recipient": "string",
+      "deliveryModeSuggestion": "string"
+    }
+  ]
+}
+\`\`\`
 
-Example for reading a book:
-REMINDERS:
-- Read 25 pages | 21:00 | daily
-- Weekly reading check-in | 10:00 | weekly
-
-- For medicine reminders, suggest taking times. For exercise, suggest workout times.
-  For study goals, suggest study sessions. For water/sleep/diet, suggest those habits.
-- The REMINDERS block must always use that exact format with pipe separators.
-- Never tell users to just consult a doctor or trainer as your only response. 
-  Always give real advice first, then add the professional disclaimer as one 
-  short sentence at the end before the REMINDERS block.
-- Do not use markdown, asterisks, or bullet symbols except in the REMINDERS block.
-- Plain text for the advice section only. No bold, no headers.`;
+Rules for JSON:
+- suggestedTime must be in 24-hour format HH:MM.
+- repeatRule must be one of: daily, weekly, once.
+- priority can be High, Medium, or Low.
+- deliveryModeSuggestion can be Phone, Smartwatch, etc.
+- Make the plan practical and specific to the user's goal.`;
 
       const nextHistory = [...history, { role: 'user' as const, parts: [{ text: trimmedText }] }];
       const recentHistory = nextHistory.slice(-10);
 
       const raw = await callGemini(recentHistory, systemInstruction);
-      const { cleanText, reminders } = parseReminders(raw);
+      const { cleanText, plan } = parseAIResponse(raw);
 
       const aiMsg: Message = {
         id: (Date.now() + 1).toString(),
         role: 'model',
         text: cleanText,
         timestamp: new Date(),
-        reminders: reminders.length > 0 ? reminders : undefined,
+        plan: plan,
       };
 
       setMessages((prev) => [...prev, aiMsg]);
@@ -232,7 +241,7 @@ REMINDERS:
           </View>
           <Text style={styles.timestampLeft}>{timeString}</Text>
 
-          {item.role === "model" && item.reminders && item.reminders.length > 0 && (
+          {item.role === "model" && item.plan && (
             <View
               style={{
                 backgroundColor: colors.card,
@@ -246,6 +255,12 @@ REMINDERS:
                 width: "100%",
               }}
             >
+              <Text style={{ fontFamily: fonts.sansBold, fontSize: 16, color: colors.primary, marginBottom: 4 }}>
+                {item.plan.planTitle}
+              </Text>
+              <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.foreground, marginBottom: 12 }}>
+                {item.plan.shortDescription}
+              </Text>
               <Text
                 style={{
                   fontFamily: fonts.sansMedium,
@@ -254,78 +269,35 @@ REMINDERS:
                   marginBottom: 10,
                 }}
               >
-                ✦ Suggested reminders for this goal
+                ✦ Suggested Plan Reminders
               </Text>
 
-              {item.reminders.map((r, idx) => {
-                const uniqueId = `${item.id}-${idx}`;
-                const isAdding = addingIds.has(uniqueId);
-                const isAdded = addedIds.has(uniqueId);
-
-                return (
-                  <View
-                    key={idx}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      paddingVertical: 6,
-                      borderTopWidth: idx === 0 ? 0 : 0.5,
-                      borderTopColor: colors.border,
-                    }}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text
-                        style={{
-                          fontFamily: fonts.sansMedium,
-                          fontSize: 13,
-                          color: colors.foreground,
-                        }}
-                      >
-                        {r.name}
-                      </Text>
-                      <Text
-                        style={{
-                          fontFamily: fonts.sans,
-                          fontSize: 11,
-                          color: colors.mutedForeground,
-                          marginTop: 1,
-                        }}
-                      >
-                        {r.time} · {r.repeat}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => handleAddReminder(r, uniqueId)}
-                      disabled={isAdding || isAdded}
-                      style={{
-                        backgroundColor: isAdded ? '#6B8C6E' : colors.primary,
-                        borderRadius: 99,
-                        paddingHorizontal: 12,
-                        paddingVertical: 5,
-                        marginLeft: 10,
-                        minWidth: 64,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {isAdding ? (
-                        <ActivityIndicator size="small" color={colors.background} />
-                      ) : (
-                        <Text
-                          style={{
-                            fontFamily: fonts.sansMedium,
-                            fontSize: 11,
-                            color: colors.background,
-                          }}
-                        >
-                          {isAdded ? "Added ✓" : "+ Add"}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                );
-              })}
+              {item.plan.reminders.map((r, idx) => (
+                <View
+                  key={idx}
+                  style={{
+                    paddingVertical: 10,
+                    borderTopWidth: idx === 0 ? 0 : 0.5,
+                    borderTopColor: colors.border,
+                  }}
+                >
+                  <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.foreground }}>
+                    {r.title}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.foreground, marginTop: 2 }}>
+                    {r.description}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 4 }}>
+                    Time: {r.suggestedTime} • Repeat: {r.repeatRule}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 2 }}>
+                    Language: {r.suggestedLanguage} • Priority: {r.priority}
+                  </Text>
+                  <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 2 }}>
+                    For: {r.recipient} • Mode: {r.deliveryModeSuggestion}
+                  </Text>
+                </View>
+              ))}
             </View>
           )}
         </View>
