@@ -45,6 +45,14 @@ export default function AddReminderScreen() {
   const [isParsingNLP, setIsParsingNLP] = useState(false);
   const [showBanner, setShowBanner] = useState(false);
 
+  const [showRecipientModal, setShowRecipientModal] = useState(false);
+  const [showCareForModal, setShowCareForModal] = useState(false);
+  const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  const [recipient, setRecipient] = useState('Me');
+  const [deliveryMode, setDeliveryMode] = useState<'PHONE' | 'HARDWARE' | 'BOTH'>('PHONE');
+  const [customRecipient, setCustomRecipient] = useState('');
+  const [selectedCareFor, setSelectedCareFor] = useState('Father');
+
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessingAudio, setIsProcessingAudio] = useState(false);
   const recordingRef = useRef<Audio.Recording | null>(null);
@@ -239,12 +247,15 @@ Rules:
     }
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!name.trim()) {
       Alert.alert('Validation Error', 'Please enter a reminder name.');
       return;
     }
-    
+    setShowRecipientModal(true);
+  };
+
+  const executeSave = async () => {
     setIsSaving(true);
     
     try {
@@ -257,8 +268,8 @@ Rules:
           repeat_type: repeat.toLowerCase(),
           language: language.id,
           notes: notes,
-          recipient: 'Me',
-          delivery_mode: 'PHONE',
+          recipient: recipient,
+          delivery_mode: deliveryMode,
           audio_url: null,
           hardware_status: 'pending',
         })
@@ -539,6 +550,125 @@ Rules:
           </View>
         </View>
       </Modal>
+
+      {/* Recipient Modal */}
+      <Modal visible={showRecipientModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Who is this reminder for?</Text>
+            {['Myself', 'Someone I Care For'].map(option => (
+              <Pressable 
+                key={option}
+                style={styles.modalRow} 
+                onPress={() => {
+                  if (option === 'Myself') {
+                    setRecipient('Me');
+                    setShowRecipientModal(false);
+                    setShowDeliveryModal(true);
+                  } else {
+                    setShowRecipientModal(false);
+                    setShowCareForModal(true);
+                  }
+                }}
+              >
+                <Text style={styles.modalRowText}>{option}</Text>
+                <Feather name="chevron-right" size={20} color={colors.mutedForeground} />
+              </Pressable>
+            ))}
+            <TouchableOpacity style={styles.modalCloseButton} onPress={() => setShowRecipientModal(false)}>
+              <Text style={styles.modalCloseText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Care For Modal */}
+      <Modal visible={showCareForModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Select Recipient</Text>
+            {['Father', 'Mother', 'Grandmother', 'Friend', 'Custom'].map(option => {
+              const isSelected = selectedCareFor === option;
+              return (
+                <View key={option}>
+                  <Pressable 
+                    style={styles.modalRow} 
+                    onPress={() => setSelectedCareFor(option)}
+                  >
+                    <Text style={styles.modalRowText}>{option}</Text>
+                    <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                      {isSelected && <View style={styles.radioInner} />}
+                    </View>
+                  </Pressable>
+                  {isSelected && option === 'Custom' && (
+                    <TextInput
+                      style={[styles.textInput, { marginBottom: 16 }]}
+                      placeholder="Enter name"
+                      value={customRecipient}
+                      onChangeText={setCustomRecipient}
+                      autoFocus
+                    />
+                  )}
+                </View>
+              );
+            })}
+            <TouchableOpacity 
+              style={[styles.saveButton, { marginTop: 16 }]} 
+              onPress={() => {
+                setRecipient(selectedCareFor === 'Custom' ? (customRecipient || 'Custom') : selectedCareFor);
+                setShowCareForModal(false);
+                setShowDeliveryModal(true);
+              }}
+            >
+              <Text style={styles.saveButtonText}>Next</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalCloseButton} onPress={() => setShowCareForModal(false)}>
+              <Text style={styles.modalCloseText}>Back</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delivery Modal */}
+      <Modal visible={showDeliveryModal} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Delivery Method</Text>
+            {[
+              { label: 'Phone', value: 'PHONE' },
+              { label: 'Hardware', value: 'HARDWARE' },
+              { label: 'Phone + Hardware', value: 'BOTH' }
+            ].map(option => {
+              const isSelected = deliveryMode === option.value;
+              return (
+                <Pressable 
+                  key={option.value}
+                  style={styles.modalRow} 
+                  onPress={() => setDeliveryMode(option.value as 'PHONE'|'HARDWARE'|'BOTH')}
+                >
+                  <Text style={styles.modalRowText}>{option.label}</Text>
+                  <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                    {isSelected && <View style={styles.radioInner} />}
+                  </View>
+                </Pressable>
+              );
+            })}
+            <TouchableOpacity 
+              style={[styles.saveButton, { marginTop: 16 }]} 
+              onPress={() => {
+                setShowDeliveryModal(false);
+                executeSave();
+              }}
+            >
+              <Text style={styles.saveButtonText}>Confirm & Save</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalCloseButton} onPress={() => setShowDeliveryModal(false)}>
+              <Text style={styles.modalCloseText}>Back</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
