@@ -16,16 +16,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, fonts } from '../../constants/theme';
 import { callGemini, GeminiMessage } from '../../lib/gemini';
-import { scheduleReminder } from '../../lib/notifications';
-import { supabase } from '../../lib/supabase';
-import { generateAndUploadTTS, generateUUID } from '../../lib/tts';
 
 
-type SuggestedReminder = {
-  name: string;
-  time: string;
-  repeat: string;
-};
 
 type PlanReminder = {
   title: string;
@@ -115,8 +107,6 @@ export default function ChatScreen() {
   const [history, setHistory] = useState<GeminiMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [addingIds, setAddingIds] = useState<Set<string>>(new Set());
-  const [addedIds, setAddedIds] = useState<Set<string>>(new Set());
   const flatListRef = useRef<FlatList<Message>>(null);
 
   const suggestions = [
@@ -261,43 +251,24 @@ Rules for JSON:
               <Text style={{ fontFamily: fonts.sans, fontSize: 13, color: colors.foreground, marginBottom: 12 }}>
                 {item.plan.shortDescription}
               </Text>
-              <Text
+
+              <TouchableOpacity
+                onPress={() => router.push({ 
+                  pathname: '/plan-review', 
+                  params: { plan: JSON.stringify(item.plan) } 
+                })}
                 style={{
-                  fontFamily: fonts.sansMedium,
-                  fontSize: 12,
-                  color: colors.primary,
-                  marginBottom: 10,
+                  backgroundColor: colors.primary,
+                  borderRadius: 99,
+                  paddingVertical: 12,
+                  alignItems: 'center',
+                  marginTop: 4,
                 }}
               >
-                ✦ Suggested Plan Reminders
-              </Text>
-
-              {item.plan.reminders.map((r, idx) => (
-                <View
-                  key={idx}
-                  style={{
-                    paddingVertical: 10,
-                    borderTopWidth: idx === 0 ? 0 : 0.5,
-                    borderTopColor: colors.border,
-                  }}
-                >
-                  <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.foreground }}>
-                    {r.title}
-                  </Text>
-                  <Text style={{ fontFamily: fonts.sans, fontSize: 12, color: colors.foreground, marginTop: 2 }}>
-                    {r.description}
-                  </Text>
-                  <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 4 }}>
-                    Time: {r.suggestedTime} • Repeat: {r.repeatRule}
-                  </Text>
-                  <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 2 }}>
-                    Language: {r.suggestedLanguage} • Priority: {r.priority}
-                  </Text>
-                  <Text style={{ fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 2 }}>
-                    For: {r.recipient} • Mode: {r.deliveryModeSuggestion}
-                  </Text>
-                </View>
-              ))}
+                <Text style={{ fontFamily: fonts.sansMedium, fontSize: 14, color: colors.background }}>
+                  Review Plan ({item.plan.reminders.length} Reminders)
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -306,70 +277,6 @@ Rules for JSON:
   };
 
   const router = useRouter();
-
-  async function handleAddReminder(r: SuggestedReminder, uniqueId: string) {
-    if (addingIds.has(uniqueId) || addedIds.has(uniqueId)) return;
-    
-    setAddingIds((prev) => new Set(prev).add(uniqueId));
-
-    try {
-      const [hour, minute] = r.time.split(":").map(Number);
-      const scheduledTime = new Date();
-      scheduledTime.setHours(hour, minute, 0, 0);
-      if (scheduledTime < new Date()) {
-        scheduledTime.setDate(scheduledTime.getDate() + 1);
-      }
-
-      const reminderId = generateUUID();
-      const audioUrl = await generateAndUploadTTS(r.name, "en", reminderId);
-      if (!audioUrl) {
-        Alert.alert("Warning", "Audio generation failed for this reminder.");
-      }
-
-      const { data, error } = await supabase
-        .from("reminders")
-        .insert({
-          id: reminderId,
-          name: r.name,
-          category: "Custom",
-          scheduled_time: scheduledTime.toISOString(),
-          repeat_type: r.repeat.toLowerCase(),
-          language: "en",
-          notes: "Added from AI chat",
-          recipient: 'Me',
-          delivery_mode: 'PHONE',
-          audio_url: audioUrl,
-          hardware_status: 'pending',
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      const notificationId = await scheduleReminder({
-        id: data.id,
-        name: data.name,
-        scheduled_time: data.scheduled_time,
-        repeat_type: data.repeat_type,
-      });
-
-      await supabase
-        .from("reminders")
-        .update({ notification_id: notificationId })
-        .eq("id", data.id);
-
-      setAddedIds((prev) => new Set(prev).add(uniqueId));
-    } catch (err) {
-      Alert.alert("Error", "Could not add reminder. Please try again.");
-      console.error(err);
-    } finally {
-      setAddingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(uniqueId);
-        return next;
-      });
-    }
-  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
